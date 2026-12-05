@@ -16,7 +16,7 @@ command -v gh >/dev/null || { echo "This needs GitHub's gh: brew install gh && g
 gh auth status >/dev/null 2>&1 || { echo "Log in to GitHub first: gh auth login" >&2; exit 1; }
 
 latest() { # extra `gh run list` arguments: prints "run commit title"
-  gh run list -R "$repo" --workflow plugin.yml --branch "$branch" --limit 1 "$@" \
+  gh run list -R "$repo" --workflow plugin.yml --event push --branch "$branch" --limit 1 "$@" \
     --json databaseId,headSha,displayTitle --jq '.[0] // empty | "\(.databaseId) \(.headSha) \(.displayTitle)"'
 }
 
@@ -39,6 +39,7 @@ gh run download "$run" -R "$repo" -n chimera-plugin-macos -D "$tmp"
 # unpack all three before touching what's installed, so a bad download leaves it as it was
 for ext in clap vst3 component; do
   ditto -x -k "$tmp/CHIMERA.$ext.zip" "$tmp/unpacked"
+  codesign --verify --strict "$tmp/unpacked/CHIMERA.$ext"
   [ -x "$tmp/unpacked/CHIMERA.$ext/Contents/MacOS/CHIMERA" ] || { echo "CHIMERA.$ext isn't complete in this build." >&2; exit 1; }
 done
 
@@ -49,7 +50,6 @@ for pair in clap:CLAP vst3:VST3 component:Components; do
   # place would crash it, while a removed one stays valid until the host lets go of it
   rm -rf "$dir/CHIMERA.$ext"
   ditto "$tmp/unpacked/CHIMERA.$ext" "$dir/CHIMERA.$ext"
-  xattr -dr com.apple.quarantine "$dir/CHIMERA.$ext" 2>/dev/null || true
 done
 
 # the AU registry caches what it has seen

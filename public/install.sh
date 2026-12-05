@@ -88,7 +88,12 @@ fi
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
-curl -fsSL "$manifest" -o "$tmp/manifest.json" || die "couldn't download $manifest"
+# A local manifest can test a local release archive. Remote installations use HTTPS.
+case "$manifest" in
+  file://*) protocols='=https,file' ;;
+  *) protocols='=https' ;;
+esac
+curl -fsSL --proto "$protocols" --proto-redir '=https' -o "$tmp/manifest.json" -- "$manifest" || die "couldn't download the release manifest"
 # a string from the manifest, by its path ("platforms.macos.url"), with JSON.parse: on macOS in
 # JavaScript for Automation (on every macOS since 10.10; plutil reads JSON only on recent ones), on
 # Linux with Python or jq
@@ -126,7 +131,7 @@ url=$(field "platforms.$system.url")
 sha=$(field "platforms.$system.sha256")
 
 say "Downloading CHIMERA $version..."
-curl -fL --progress-bar "$url" -o "$tmp/download" || die "couldn't download $url"
+curl -fL --progress-bar --proto "$protocols" --proto-redir '=https' -o "$tmp/download" -- "$url" || die "couldn't download the release archive"
 if [ $system = macos ]; then
   got=$(shasum -a 256 "$tmp/download" | cut -d' ' -f1)
 else

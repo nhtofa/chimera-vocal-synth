@@ -27,11 +27,10 @@ CI validates with clap-validator, `auval` and pluginval. The workflow's jobs onl
 `crates/chimera-plugin/<system>`, because the agents' GitHub App can't edit `.github/workflows/`:
 `crates/chimera-plugin/plugin.yml` is the copy the owner pastes.
 
-**Signing.** On a push to this repo, CI signs the macOS bundles with the owner's Developer ID and
+**Signing.** On a push of a `plugin-v*` release tag, CI signs the macOS bundles with the owner's Developer ID and
 notarises them (`macos/sign.sh`), so a downloaded build opens without clearing quarantine. It needs five
 Actions secrets: `MACOS_CERT_P12` (the .p12 in base64), `MACOS_CERT_PASSWORD`, and an App Store Connect
-API key as `NOTARY_KEY_P8`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`. A fork's pull request gets no
-secrets, so its build is signed ad hoc, and `build.sh` on a Mac signs ad hoc unless
+API key as `NOTARY_KEY_P8`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`. Pull-request and branch builds use ad hoc signatures. Locally, `build.sh` on a Mac signs ad hoc unless
 `CHIMERA_SIGN_IDENTITY` names a certificate in the keychain.
 
 ## Systems
@@ -498,7 +497,7 @@ If either system's job fails, nothing is released: fix it, delete the tag, and t
 
 ## Updating
 
-`crates/chimera-plugin/macos/update.sh` installs CI's newest passing build into
+`crates/chimera-plugin/macos/update.sh` installs the newest passing push build of the chosen branch into
 `~/Library/Audio/Plug-Ins`. It needs a logged-in `gh`, because GitHub wants an account to download a run's
 artifacts. It removes each old bundle rather than overwriting it, because changing the file of a binary a
 host has loaded would crash the host. A running host keeps the old version until it restarts.
