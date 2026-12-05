@@ -21,7 +21,8 @@ tiny_http = "0.12"
 
 # the editor: a webview, on macOS and Windows
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-wry = { version = "=0.57.1", features = ["devtools"] }
+# The default features load the Linux GTK/X11 backend. Linux uses BrowserEditor.
+wry = { version = "=0.57.1", default-features = false, features = ["devtools"] }
 raw-window-handle = "0.6"
 
 [target.'cfg(target_os = "windows")'.dependencies]

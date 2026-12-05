@@ -25,3 +25,9 @@ opt-level = 1
 
 [profile.test]
 opt-level = 3
+
+# nih_log 0.3.1 uses the unmaintained atty crate only to detect a terminal.
+# This ISC-licensed copy uses std::io::IsTerminal and the safe local-time API.
+# Upstream source: https://github.com/robbert-vdh/nih-log/tree/0f3819a587d063df3f3b8188a4c6647d196b2176
+[patch.crates-io]
+nih_log = { path = "vendor/nih_log" }
