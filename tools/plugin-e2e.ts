@@ -25,7 +25,7 @@ for (let i = 0; i < 100; i++) {
   }
 }
 
-const host = (path: string, body: string | number = "") => fetch(`${base}/test/${path}`, { method: "POST", body: String(body) });
+const host = (path: string, body: string | number = "") => fetch(`${base}/test/${path}`, { method: "POST", headers: { "X-Chimera-Token": "harness" }, body: String(body) });
 
 const browser = await chromium.launch({ headless: true, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 // the window's first size: WINDOW_DEFAULT in crates/chimera-plugin/src/bridge.rs
@@ -64,6 +64,8 @@ const params = () => fetch(`${base}/params`).then((r) => r.json() as Promise<Rec
 await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
 
 try {
+  const unauthenticated = await fetch(`${base}/test/gestures`, { method: "POST" });
+  check("harness commands require an explicit request header", unauthenticated.status === 403);
   await page.goto(base, { waitUntil: "load" });
   await page.waitForSelector(".topbar");
   // what the page sends Rust, to look at

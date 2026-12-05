@@ -39,7 +39,10 @@ echo "::group::the release archive and the installer"
 echo "::endgroup::"
 
 echo "::group::clap-validator"
-gh release download -R free-audio/clap-validator -p '*ubuntu-22.04.zip' -D "$tools/clap-validator"
+mkdir -p "$tools/clap-validator"
+curl -fsSL --proto "=https" --proto-redir "=https" -o "$tools/clap-validator/clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip" \
+  "https://github.com/free-audio/clap-validator/releases/download/0.4.1/clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip"
+echo "49edadcfb407ea0dd946ce418300e853fbd2660fa4b0d00e4f19ff8eef24ad90  $tools/clap-validator/clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip" | sha256sum -c -
 (cd "$tools/clap-validator" && unzip -q ./*.zip && for t in ./*.tar.gz; do [ -e "$t" ] && tar xzf "$t"; done; true)
 validator=$(find "$tools/clap-validator" -type f -name clap-validator | head -1)
 chmod +x "$validator"
@@ -50,7 +53,10 @@ chmod +x "$validator"
 echo "::endgroup::"
 
 echo "::group::pluginval (VST3)"
-gh release download -R Tracktion/pluginval -p 'pluginval_Linux.zip' -D "$tools/pluginval"
+mkdir -p "$tools/pluginval"
+curl -fsSL --proto "=https" --proto-redir "=https" -o "$tools/pluginval/pluginval_Linux.zip" \
+  "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Linux.zip"
+echo "c01c49d8063965c4c2dea8324468336768f5c9139e0b1caebde14c2400b55352  $tools/pluginval/pluginval_Linux.zip" | sha256sum -c -
 (cd "$tools/pluginval" && unzip -q pluginval_Linux.zip)
 pluginval=$(find "$tools/pluginval" -type f -name pluginval | head -1)
 chmod +x "$pluginval"

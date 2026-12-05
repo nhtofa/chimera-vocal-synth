@@ -24,30 +24,35 @@ concurrency:
   group: plugin-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   macos:
     runs-on: macos-15
     timeout-minutes: 60
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
           targets: aarch64-apple-darwin,x86_64-apple-darwin,wasm32-unknown-unknown
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Test the plugin and the engine's live path
         run: |
           cargo test -p chimera-plugin --release
           cargo test -p chimera --release --test singer_alloc
 
-      # Developer ID signing; does nothing without the secrets, as in a fork's pull request
+      # Only published release builds need signing credentials.
       - name: Signing certificate
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/plugin-v')
         run: crates/chimera-plugin/macos/sign.sh keychain
         env:
           MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
@@ -57,11 +62,18 @@ jobs:
         run: crates/chimera-plugin/macos/build.sh --install
 
       - name: Notarise
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/plugin-v')
         run: crates/chimera-plugin/macos/sign.sh notarize
         env:
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+
+      - name: Remove the temporary signing keychain
+        if: always() && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/plugin-v')
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          if [ -e "$keychain" ]; then security delete-keychain "$keychain"; fi
 
       # the release's archive (on a tag, only from a Developer ID build Apple has notarised), and
       # public/install.sh run on it as a user would
@@ -70,9 +82,9 @@ jobs:
           crates/chimera-plugin/macos/release.sh ${RELEASE_TAG:+--tag "$RELEASE_TAG"}
           crates/chimera-plugin/install-test.sh
         env:
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/plugin-v') && github.ref_name || '' }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/plugin-v') && github.ref_name || '' }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-macos
           path: out/release/CHIMERA-macos.zip
@@ -85,7 +97,7 @@ jobs:
             ditto -c -k --keepParent "target/bundled/CHIMERA.$b" "out/CHIMERA.$b.zip"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: chimera-plugin-macos
           path: out/*.zip
@@ -95,7 +107,7 @@ jobs:
         run: crates/chimera-plugin/macos/validate.sh
 
       # what the host test rendered and saw, to listen to and look at
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: chimera-host-test-macos
@@ -109,30 +121,31 @@ jobs:
     # the oldest supported Ubuntu, so the build needs no newer glibc than its (linux/ci.sh checks)
     runs-on: ubuntu-22.04
     timeout-minutes: 40
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
           # the editor's page embeds the engine built for the browser (bun run build)
           targets: wasm32-unknown-unknown
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
       - name: Test, build, install, validate, and play it in REAPER
         run: crates/chimera-plugin/linux/ci.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-linux
           path: out/release/CHIMERA-linux.tar.gz
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: chimera-host-test-linux
@@ -143,24 +156,26 @@ jobs:
 
   # on a tag, once every system's build has passed everything: one release with all their archives
   release:
-    if: startsWith(github.ref, 'refs/tags/plugin-v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/plugin-v')
     needs: [macos, linux]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: release-*
           path: out/release
           merge-multiple: true
 
       - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: crates/chimera-plugin/publish.sh "${GITHUB_REF_NAME}"

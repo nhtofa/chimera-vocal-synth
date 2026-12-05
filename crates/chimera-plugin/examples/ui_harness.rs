@@ -117,9 +117,21 @@ fn main() {
     }
 
     let server = tiny_http::Server::http(format!("127.0.0.1:{port}")).expect("port in use?");
-    println!("ui harness on http://127.0.0.1:{port}/");
+    let address = server.server_addr().to_ip().expect("TCP listener").to_string();
+    let origin = format!("http://{address}");
+    println!("ui harness on {origin}/");
     for mut req in server.incoming_requests() {
         let url = req.url().split('?').next().unwrap_or("/").to_string();
+        let headers = req.headers();
+        let get = |name: &'static str| headers.iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str());
+        let command = url == "/ipc" || url.starts_with("/test/");
+        let allowed = get("Host") == Some(address.as_str())
+            && get("Origin").is_none_or(|value| value == origin)
+            && (!command || (req.method() == &tiny_http::Method::Post && get("X-Chimera-Token").is_some()));
+        if !allowed {
+            let _ = req.respond(tiny_http::Response::empty(403));
+            continue;
+        }
         match url.as_str() {
             // the test acting as the host
             "/test/note" | "/test/off" | "/test/bend" => {
