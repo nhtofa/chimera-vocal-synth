@@ -8,7 +8,7 @@ tools=$(mktemp -d)
 cd "$tools"
 
 echo "::group::clap-validator"
-gh release download -R free-audio/clap-validator -p '*macos-universal.zip'
+bash "$root/crates/chimera-plugin/validator-download.sh" clap macos "$tools"
 unzip -q ./*.zip
 for t in ./*.tar.gz; do [ -e "$t" ] && tar xzf "$t"; done
 validator=$(find . -type f -name clap-validator -perm -u+x | head -1)
@@ -30,7 +30,7 @@ auval -v aumu Voic Chma
 echo "::endgroup::"
 
 echo "::group::pluginval (VST3)"
-gh release download -R Tracktion/pluginval -p 'pluginval_macOS.zip'
+bash "$root/crates/chimera-plugin/validator-download.sh" pluginval macos "$tools"
 unzip -q pluginval_macOS.zip
 # --skip-gui-tests: host-test/run.sh below opens the editor in a real host
 ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate "$bundled/CHIMERA.vst3"

@@ -2,6 +2,12 @@
 resolver = "3"
 members = ["crates/chimera", "crates/chimera-wasm", "crates/chimera-cli", "crates/chimera-plugin"]
 
+exclude = ["vendor/atty-compat"]
+
+[patch.crates-io]
+# The logger uses the legacy atty interface. Delegate to the standard library on all hosts.
+atty = { path = "vendor/atty-compat" }
+
 [workspace.package]
 version = "0.2.1"
 edition = "2024"
