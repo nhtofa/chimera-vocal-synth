@@ -155,7 +155,7 @@ impl Editor for BrowserEditor {
         match Command::new("xdg-open").arg(&url).spawn() {
             // xdg-open returns once the browser has it: wait for it, so it doesn't linger as a zombie
             Ok(mut child) => drop(std::thread::spawn(move || child.wait())),
-            Err(err) => nih_error!("CHIMERA: could not open a browser ({err}): open {url}"),
+            Err(err) => nih_error!("CHIMERA: could not start the editor browser ({err}); check the desktop browser setting"),
         }
         let child = match parent {
             ParentWindowHandle::X11Window(window) => ChildWindow::new(window).map_err(|err| nih_error!("CHIMERA: no window in the host's ({err}): it may close the editor")).ok(),

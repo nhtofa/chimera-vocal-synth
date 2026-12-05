@@ -1,27 +1,22 @@
 #!/usr/bin/env bash
-# Developer ID signing and notarisation on CI. Without the secrets (a fork's pull request, or a Mac
-# with none set) each step says so and does nothing, and build.sh signs ad hoc as before.
-#
-#   sign.sh keychain    import the certificate into a keychain of its own, and put the identity
-#                       in $GITHUB_ENV as CHIMERA_SIGN_IDENTITY, which build.sh signs with
-#   sign.sh notarize    send target/bundled's bundles to Apple, wait, and staple each one
-#
-# Secrets: MACOS_CERT_P12 (base64 of the .p12), MACOS_CERT_PASSWORD, NOTARY_KEY_P8 (the App Store
-# Connect API key's text), NOTARY_KEY_ID, NOTARY_ISSUER_ID.
+# Sign validated bundles on the isolated release runner, then notarize them.
+# "sign" deletes its temporary keychain before exiting. "notarize" deletes its API key.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 tmp=${RUNNER_TEMP:-$(mktemp -d)}
 
 case "${1:-}" in
-keychain)
+sign)
   if [ -z "${MACOS_CERT_P12:-}" ]; then
-    echo "no MACOS_CERT_P12: the bundles are signed ad hoc"
-    exit 0
+    echo "Missing release signing certificate" >&2
+    exit 1
   fi
+  umask 077
   kc="$tmp/signing.keychain-db"
+  trap 'rm -f "$tmp/cert.p12"; security delete-keychain "$kc" 2>/dev/null || true' EXIT
   pw=$(openssl rand -hex 16)
   security create-keychain -p "$pw" "$kc"
-  security set-keychain-settings -lut 21600 "$kc"
+  security set-keychain-settings -lut 300 "$kc"
   security unlock-keychain -p "$pw" "$kc"
   printf '%s' "$MACOS_CERT_P12" | tr -d '[:space:]' | base64 -d > "$tmp/cert.p12"
   security import "$tmp/cert.p12" -k "$kc" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
@@ -33,23 +28,26 @@ keychain)
   security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$kc" > /dev/null
   # shellcheck disable=SC2046 # the existing list, one path per word
   security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-  security find-identity -v -p codesigning "$kc"
   identity=$(security find-identity -v -p codesigning "$kc" |
     sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -1)
   if [ -z "$identity" ]; then
     echo "the .p12 holds no Developer ID Application identity with its private key"
     exit 1
   fi
-  echo "CHIMERA_SIGN_IDENTITY=$identity" >> "${GITHUB_ENV:-/dev/null}"
-  echo "signing as: $identity"
+  for ext in clap vst3 component; do
+    codesign --force --options runtime --timestamp --sign "$identity" "target/bundled/CHIMERA.$ext"
+  done
+  echo "CHIMERA_RELEASE_SIGNED=true" >> "${GITHUB_ENV:-/dev/null}"
+  echo "Developer ID signature applied"
   ;;
 
 notarize)
-  if [ -z "${CHIMERA_SIGN_IDENTITY:-}" ] || [ -z "${NOTARY_KEY_P8:-}" ]; then
+  if [ "${CHIMERA_RELEASE_SIGNED:-}" != true ] || [ -z "${NOTARY_KEY_P8:-}" ]; then
     echo "not signed with a Developer ID, or no NOTARY_KEY_P8: not notarised"
     exit 0
   fi
   bundles=(target/bundled/CHIMERA.clap target/bundled/CHIMERA.vst3 target/bundled/CHIMERA.component)
+  umask 077
   key="$tmp/notary.p8"
   trap 'rm -f "$key"' EXIT
   printf '%s\n' "$NOTARY_KEY_P8" > "$key"
@@ -75,11 +73,11 @@ notarize)
     xcrun stapler staple "$b"
     xcrun stapler validate "$b"
   done
-  codesign -dvv "${bundles[0]}" 2>&1 | grep -E '^(Authority|TeamIdentifier|Timestamp|Runtime)'
+  codesign --verify --strict "${bundles[0]}"
   ;;
 
 *)
-  echo "usage: sign.sh keychain | notarize" >&2
+  echo "usage: sign.sh sign | notarize" >&2
   exit 2
   ;;
 esac

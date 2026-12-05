@@ -1,0 +1,8 @@
+[package]
+name = "atty"
+version = "0.2.15"
+edition = "2021"
+rust-version = "1.70"
+publish = false
+license = "MIT"
+description = "Standard-library terminal detection for the legacy nih_log API"

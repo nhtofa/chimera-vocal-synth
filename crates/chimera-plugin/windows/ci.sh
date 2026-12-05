@@ -15,7 +15,7 @@ echo "::group::build"
 echo "::endgroup::"
 
 echo "::group::clap-validator"
-gh release download -R free-audio/clap-validator -p '*windows.zip' -D "$tools/clap-validator"
+bash "$here/validator-download.sh" clap windows "$tools/clap-validator"
 (cd "$tools/clap-validator" && unzip -q ./*.zip && for t in ./*.tar.gz; do [ -e "$t" ] && tar xzf "$t"; done; true)
 validator=$(find "$tools/clap-validator" -iname 'clap-validator.exe' | head -1)
 # the same exclusions as macos/validate.sh, for the same reasons
@@ -25,7 +25,7 @@ validator=$(find "$tools/clap-validator" -iname 'clap-validator.exe' | head -1)
 echo "::endgroup::"
 
 echo "::group::pluginval (VST3)"
-gh release download -R Tracktion/pluginval -p 'pluginval_Windows.zip' -D "$tools/pluginval"
+bash "$here/validator-download.sh" pluginval windows "$tools/pluginval"
 (cd "$tools/pluginval" && unzip -q pluginval_Windows.zip)
 "$(find "$tools/pluginval" -iname 'pluginval.exe' | head -1)" --strictness-level 5 --skip-gui-tests \
   --validate "$(cygpath -w "$PWD/target/bundled/CHIMERA.vst3")"

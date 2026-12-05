@@ -39,7 +39,7 @@ echo "::group::the release archive and the installer"
 echo "::endgroup::"
 
 echo "::group::clap-validator"
-gh release download -R free-audio/clap-validator -p '*ubuntu-22.04.zip' -D "$tools/clap-validator"
+bash "$here/validator-download.sh" clap linux "$tools/clap-validator"
 (cd "$tools/clap-validator" && unzip -q ./*.zip && for t in ./*.tar.gz; do [ -e "$t" ] && tar xzf "$t"; done; true)
 validator=$(find "$tools/clap-validator" -type f -name clap-validator | head -1)
 chmod +x "$validator"
@@ -50,7 +50,7 @@ chmod +x "$validator"
 echo "::endgroup::"
 
 echo "::group::pluginval (VST3)"
-gh release download -R Tracktion/pluginval -p 'pluginval_Linux.zip' -D "$tools/pluginval"
+bash "$here/validator-download.sh" pluginval linux "$tools/pluginval"
 (cd "$tools/pluginval" && unzip -q pluginval_Linux.zip)
 pluginval=$(find "$tools/pluginval" -type f -name pluginval | head -1)
 chmod +x "$pluginval"

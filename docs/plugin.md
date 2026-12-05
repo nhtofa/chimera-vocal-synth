@@ -498,9 +498,9 @@ If either system's job fails, nothing is released: fix it, delete the tag, and t
 
 ## Updating
 
-`crates/chimera-plugin/macos/update.sh` installs CI's newest passing build into
+`crates/chimera-plugin/macos/update.sh` installs the current clone's latest passing push build for the selected branch into
 `~/Library/Audio/Plug-Ins`. It needs a logged-in `gh`, because GitHub wants an account to download a run's
-artifacts. It removes each old bundle rather than overwriting it, because changing the file of a binary a
+artifacts. It checks bundle integrity and preserves macOS quarantine metadata. It removes each old bundle rather than overwriting it, because changing the file of a binary a
 host has loaded would crash the host. A running host keeps the old version until it restarts.
 
 The plugin doesn't replace itself, though it could on a Mac:
@@ -581,3 +581,5 @@ if a dependency has no licence, or only a GPL one.
 - A notice in the plugin when a new version exists, and a `.pkg` installer (needs a Developer ID
   Installer certificate). Releases, `install.sh` and signing are done on macOS.
 - One `Singer` for the browser too, replacing the TypeScript controller.
+
+Tagged macOS releases use the `macos-signing` GitHub environment. Keep the signing and notarization secrets in this environment, restrict it to release tags and enable reviewer approval. The separate signing runner downloads the build that passed validation. PR jobs and third-party validators run without these credentials.
