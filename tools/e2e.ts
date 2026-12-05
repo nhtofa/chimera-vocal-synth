@@ -290,15 +290,6 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   logs.push(`[${tag}] rate after the run: ${rate} Hz`);
   if (rate !== 48000) errors.push(`[${tag}] this machine fell back to ${rate} Hz (it keeps up at 48 kHz)`);
   // Follow the same link a user sees. Watch Chromium's fake mic to verify both sound and release.
-  await page.context().addInitScript(() => {
-    const devices = navigator.mediaDevices;
-    const capture = devices.getUserMedia.bind(devices);
-    devices.getUserMedia = async (constraints) => {
-      const stream = await capture(constraints);
-      (window as unknown as { micTrack: MediaStreamTrack }).micTrack = stream.getAudioTracks()[0];
-      return stream;
-    };
-  });
   const newTab = page.context().waitForEvent("page");
   await page.getByRole("link", { name: "Microphone", exact: true }).click();
   const micPage = await newTab;
@@ -335,6 +326,16 @@ async function run(viewport: { width: number; height: number }, tag: string) {
   await nearTeeth.uncheck();
   await micPage.getByRole("button", { name: "Reset view" }).click();
   if (await snapshot() !== rest) errors.push(`[${tag}] head did not return to its home view`);
+  // Track capture on the loaded microphone document just before the user starts it.
+  await micPage.evaluate(() => {
+    const devices = navigator.mediaDevices;
+    const capture = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async (constraints) => {
+      const stream = await capture(constraints);
+      (window as unknown as { micTrack: MediaStreamTrack }).micTrack = stream.getAudioTracks()[0];
+      return stream;
+    };
+  });
   await micPage.getByRole("button", { name: "Start microphone" }).click();
   await micPage.waitForFunction(() => document.querySelector("#peak")?.textContent?.endsWith(" Hz"));
   if (await snapshot() === rest) errors.push(`[${tag}] microphone signal did not animate the head`);
